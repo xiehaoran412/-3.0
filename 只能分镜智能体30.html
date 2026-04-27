@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>分镜智能体 3.0 核心工作台</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { background-color: #0f1115; color: #e2e8f0; font-family: 'Segoe UI', system-ui, sans-serif; }
+        .glass-panel { background: rgba(30, 34, 45, 0.7); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.1); }
+        .loader { border-top-color: #3b82f6; -webkit-animation: spinner 1.5s linear infinite; animation: spinner 1.5s linear infinite; }
+        @keyframes spinner { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #4b5563; border-radius: 3px; }
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-8 flex flex-col items-center">
+
+    <header class="w-full max-w-7xl mb-8 text-center md:text-left flex flex-col md:flex-row items-center justify-between">
+        <div>
+            <h1 class="text-4xl md:text-5xl font-bold text-white mb-3 tracking-wider flex items-center gap-3">
+                <svg class="w-10 h-10 md:w-12 md:h-12 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z"></path></svg>
+                分镜智能体 3.0 核心工作台
+            </h1>
+            <p class="text-gray-400 text-sm md:text-base">Seedance / Runway / Kling 专用 | 极致连贯控制 | 动态多段切分推演</p>
+        </div>
+    </header>
+
+    <main class="w-full max-w-7xl grid grid-cols-1 lg:grid-cols-4 gap-6">
+        <!-- 左侧控制台 -->
+        <aside class="lg:col-span-1 glass-panel rounded-xl p-5 flex flex-col gap-5 h-fit sticky top-8">
+            <div>
+                <label class="block text-sm font-medium text-gray-300 mb-2 flex justify-between items-center">
+                    <span>0. 配置 API Key</span>
+                    <a href="https://aistudio.google.com/app/apikey" target="_blank" class="text-xs text-blue-400 hover:text-blue-300 transition-colors">获取密钥</a>
+                </label>
+                <input type="password" id="api-key-input" class="w-full bg-gray-900 border border-gray-600 rounded-lg p-3 text-sm text-white focus:outline-none focus:border-blue-500 shadow-inner" placeholder="输入 Gemini API Key (AIzaSy...)">
+            </div>
+
+            <div>
+                <div class="flex justify-between items-center mb-2">
+                    <label class="block text-sm font-medium text-gray-300">1. 载入参考图 (可选)</label>
+                    <button id="clear-images-btn" class="text-xs text-red-400 hover:text-red-300 hidden transition-colors">清空图片</button>
+                </div>
+                <div class="relative border-2 border-dashed border-gray-600 rounded-lg p-4 text-center hover:border-blue-500 transition cursor-pointer" id="drop-zone">
+                    <input type="file" id="image-upload" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" accept="image/*" multiple>
+                    <svg class="mx-auto h-8 w-8 text-gray-400 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                    <p class="text-xs text-gray-400" id="file-name">点击或拖拽多张参考图</p>
+                </div>
+                <div id="preview-container" class="mt-3 flex gap-2 overflow-x-auto hidden pb-2 custom-scrollbar"></div>
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-gray-300 mb-2">2. 剧情与概念设定</label>
+                <textarea id="concept-input" rows="3" class="w-full bg-gray-800 border border-gray-700 rounded-lg p-3 text-sm text-white focus:outline-none focus:border-blue-500 resize-none" placeholder="输入你想推演的剧情走向... (需通过多视角切分推动剧情)"></textarea>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-medium text-gray-400 mb-1">目标时长</label>
+                    <select id="duration-select" class="w-full bg-gray-800 border border-gray-700 rounded-lg p-2 text-sm text-white focus:outline-none focus:border-blue-500">
+                        <option value="15s">15 秒 (单段)</option>
+                        <option value="30s">30 秒 (双段切分)</option>
+                        <option value="60s">60 秒 (四段切分)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-400 mb-1">剪辑节奏</label>
+                    <select id="shots-select" class="w-full bg-gray-800 border border-gray-700 rounded-lg p-2 text-sm text-white focus:outline-none focus:border-blue-500">
+                        <option value="9">标准 (9 镜/段)</option>
+                        <option value="6">慢节奏 (6 镜/段)</option>
+                        <option value="12">快剪 (12 镜/段)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-xs font-medium text-gray-400 mb-1">提示词输出语言</label>
+                <select id="lang-select" class="w-full bg-gray-800 border border-gray-700 rounded-lg p-2 text-sm text-white focus:outline-none focus:border-blue-500">
+                    <option value="Chinese" selected>纯中文 (适配 可灵/即梦 等国内模型)</option>
+                    <option value="English">纯英文 (推荐，适配 Runway/Seedance)</option>
+                </select>
+            </div>
+
+            <button id="generate-btn" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg transition duration-200 flex items-center justify-center gap-2 mt-2">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                执行 2.0 深度推演
+            </button>
+            
+            <div id="error-msg" class="text-red-400 text-xs hidden"></div>
+        </aside>
+
+        <!-- 右侧展示区 -->
+        <section class="lg:col-span-3 flex flex-col gap-6">
+            
+            <!-- 加载动画 -->
+            <div id="loading" class="hidden flex-col items-center justify-center h-64 glass-panel rounded-xl">
+                <div class="loader ease-linear rounded-full border-4 border-t-4 border-gray-700 h-12 w-12 mb-4"></div>
+                <p class="text-gray-400 text-sm font-medium tracking-wide">执行光学深度计算与分段渲染中，请稍候...</p>
+                <p class="text-gray-500 text-xs mt-2">正在分析连续性特征与物理材质...</p>
+            </div>
+
+            <!-- 数据展示容器 -->
+            <div id="result-container" class="hidden flex-col gap-6">
+                <!-- 顶部控制条 -->
+                <div class="flex justify-between items-center bg-gray-800/50 p-3 rounded-lg border border-gray-700">
+                    <div class="flex items-center gap-2 text-sm text-gray-300">
+                        <span class="w-2 h-2 rounded-full bg-green-500"></span> 深度推演完毕
+                    </div>
+                    <button id="copy-all-btn" class="bg-blue-600 hover:bg-blue-500 text-white text-xs py-1.5 px-4 rounded font-medium transition-colors flex items-center gap-1 shadow-lg shadow-blue-900/20">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>
+                        一键复制完整报告与提示词
+                    </button>
+                </div>
+
+                <!-- 区块一：画面深度分析报告 -->
+                <div class="glass-panel rounded-xl p-5 border-l-4 border-l-indigo-500">
+                    <h3 class="text-indigo-400 text-base font-bold mb-3 flex items-center gap-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+                        区块一：画面深度分析报告
+                    </h3>
+                    <p id="analysis-report" class="text-sm text-gray-300 leading-relaxed"></p>
+                </div>
+
+                <!-- 区块二：电影化设定 -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="bg-gray-800 rounded-xl p-4 border border-gray-700">
+                        <h4 class="text-blue-400 text-xs font-bold mb-2 uppercase tracking-wider">A) 场景分解</h4>
+                        <p id="scene-breakdown" class="text-xs text-gray-300 leading-relaxed custom-scrollbar h-24 overflow-y-auto"></p>
+                    </div>
+                    <div class="bg-gray-800 rounded-xl p-4 border border-gray-700">
+                        <h4 class="text-blue-400 text-xs font-bold mb-2 uppercase tracking-wider">B) 主题与故事</h4>
+                        <p id="theme-story" class="text-xs text-gray-300 leading-relaxed custom-scrollbar h-24 overflow-y-auto"></p>
+                    </div>
+                    <div class="bg-gray-800 rounded-xl p-4 border border-gray-700">
+                        <h4 class="text-blue-400 text-xs font-bold mb-2 uppercase tracking-wider">C) 电影化手法</h4>
+                        <p id="cinematic-tech" class="text-xs text-gray-300 leading-relaxed custom-scrollbar h-24 overflow-y-auto"></p>
+                    </div>
+                </div>
+
+                <!-- 分段镜头列表容器 -->
+                <div id="segments-container" class="flex flex-col gap-8">
+                    <!-- 动态注入段落 -->
+                </div>
+
+                <!-- 母版接触表指令 -->
+                <div class="glass-panel rounded-xl p-4 mt-2">
+                    <h4 class="text-gray-400 text-xs font-bold mb-2 uppercase tracking-wider">E) 母版接触表图像（网格图指令）</h4>
+                    <p id="grid-instruction" class="text-xs text-gray-400 italic bg-gray-900/50 p-3 rounded"></p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const elements = {
+            apiKey: document.getElementById('api-key-input'),
+            upload: document.getElementById('image-upload'),
+            fileName: document.getElementById('file-name'),
+            previewContainer: document.getElementById('preview-container'),
+            clearImagesBtn: document.getElementById('clear-images-btn'),
+            concept: document.getElementById('concept-input'),
+            duration: document.getElementById('duration-select'),
+            shots: document.getElementById('shots-select'),
+            lang: document.getElementById('lang-select'),
+            btn: document.getElementById('generate-btn'),
+            loading: document.getElementById('loading'),
+            resultContainer: document.getElementById('result-container'),
+            analysisReport: document.getElementById('analysis-report'),
+            sceneBreakdown: document.getElementById('scene-breakdown'),
+            themeStory: document.getElementById('theme-story'),
+            cinematicTech: document.getElementById('cinematic-tech'),
+            segmentsContainer: document.getElementById('segments-container'),
+            gridInstruction: document.getElementById('grid-instruction'),
+            errorMsg: document.getElementById('error-msg'),
+            copyAllBtn: document.getElementById('copy-all-btn')
+        };
+
+        let currentBase64Images = [];
+
+        // 新增：页面加载时读取本地缓存的 API Key
+        window.addEventListener('DOMContentLoaded', () => {
+            const savedKey = localStorage.getItem('gemini_api_key');
+            if (savedKey) {
+                elements.apiKey.value = savedKey;
+            }
+        });
+
+        // 新增：统一处理图片 UI 状态的函数
+        function updateImageUI() {
+            if (currentBase64Images.length === 0) {
+                elements.previewContainer.classList.add('hidden');
+                elements.clearImagesBtn.classList.add('hidden');
+                elements.fileName.textContent = '点击或拖拽多张参考图';
+            } else {
+                elements.previewContainer.classList.remove('hidden');
+                elements.clearImagesBtn.classList.remove('hidden');
+                elements.fileName.textContent = `已添加 ${currentBase64Images.length} 张图片`;
+            }
+        }
+
+        elements.upload.addEventListener('change', function(e) {
+            const files = e.target.files;
+            if (files && files.length > 0) {
+                Array.from(files).forEach(file => {
+                    const reader = new FileReader();
+                    reader.onload = function(event) {
+                        // 为每张图生成唯一ID，方便单独删除
+                        const uniqueId = 'img_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+                        
+                        currentBase64Images.push({
+                            id: uniqueId,
+                            mimeType: file.type || "image/jpeg",
+                            data: event.target.result.split(',')[1]
+                        });
+
+                        // 创建图片容器（包含图片和删除按钮）
+                        const wrapper = document.createElement('div');
+                        wrapper.className = 'relative flex-shrink-0 group';
+                        
+                        const img = document.createElement('img');
+                        img.src = event.target.result;
+                        img.className = 'rounded-lg h-24 w-24 object-cover border border-gray-600';
+                        
+                        const deleteBtn = document.createElement('button');
+                        deleteBtn.className = 'absolute top-1 right-1 bg-red-600/80 hover:bg-red-500 text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity shadow-lg';
+                        deleteBtn.title = '删除此参考图';
+                        deleteBtn.innerHTML = '<svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>';
+                        
+                        // 单独删除逻辑
+                        deleteBtn.addEventListener('click', (e) => {
+                            e.preventDefault();
+                            e.stopPropagation(); // 阻止触发底层上传框
+                            currentBase64Images = currentBase64Images.filter(imgObj => imgObj.id !== uniqueId);
+                            wrapper.remove();
+                            updateImageUI();
+                        });
+
+                        wrapper.appendChild(img);
+                        wrapper.appendChild(deleteBtn);
+                        elements.previewContainer.appendChild(wrapper);
+                        
+                        updateImageUI();
+                    };
+                    reader.readAsDataURL(file);
+                });
+                
+                // 清空 input 的 value，确保下次选择同一张图片也能触发 change 事件
+                elements.upload.value = '';
+            }
+        });
+
+        // 优化：一键清空所有图片功能
+        elements.clearImagesBtn.addEventListener('click', function() {
+            currentBase64Images = [];
+            elements.previewContainer.innerHTML = '';
+            updateImageUI();
+            elements.upload.value = '';
+        });
+
+        function copyToClipboard(text, btnElement) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                const originalText = btnElement.innerHTML;
+                btnElement.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg> 复制成功！';
+                btnElement.classList.add('text-green-400', 'bg-gray-800');
+                btnElement.classList.remove('bg-blue-600', 'hover:bg-blue-500');
+                setTimeout(() => {
+                    btnElement.innerHTML = originalText;
+                    btnElement.classList.remove('text-green-400', 'bg-gray-800');
+                    btnElement.classList.add('bg-blue-600', 'hover:bg-blue-500');
+                }, 2000);
+            } catch (err) {
+                console.error('复制失败', err);
+            }
+            document.body.removeChild(textarea);
+        }
+
+        function copySinglePrompt(text, btnElement) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                const originalText = btnElement.innerHTML;
+                btnElement.innerHTML = '<svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg> 已复制';
+                btnElement.classList.add('text-green-400');
+                setTimeout(() => {
+                    btnElement.innerHTML = originalText;
+                    btnElement.classList.remove('text-green-400');
+                }, 2000);
+            } catch (err) {
+                console.error('复制失败', err);
+            }
+            document.body.removeChild(textarea);
+        }
+
+        // 新增：实时计算并更新全局一键复制的数据
+        function updateGlobalCopyData(data) {
+            let fullTextOutput = `【区块一：画面深度分析报告】\n${data.analysisReport}\n\n`;
+            fullTextOutput += `【区块二：最终分镜提示词】\n`;
+            fullTextOutput += `A) 场景分解：\n${data.sceneBreakdown}\n\n`;
+            fullTextOutput += `B) 主题与故事：\n${data.themeStory}\n\n`;
+            fullTextOutput += `C) 电影化手法：\n${data.cinematicTech}\n\n`;
+            fullTextOutput += `D) 关键帧（镜头列表）：\n\n`;
+
+            data.segments.forEach((segment, segIndex) => {
+                fullTextOutput += `【${segment.segmentName}】\n`;
+                segment.shots.forEach((shot, shotIndex) => {
+                    // 获取对应 textarea 的最新值（如果有修改的话）
+                    const textarea = document.querySelector(`.prompt-editor[data-seg="${segIndex}"][data-shot="${shotIndex}"]`);
+                    let currentPrompt = textarea ? textarea.value : (shot.prompt || `[${shot.camera}]，[${shot.sceneDetail}]，[${shot.action}]`);
+                    // 确保复制时带上镜头编号和时间
+                    fullTextOutput += `镜头${shot.id} (${shot.time}): ${currentPrompt}\n\n`;
+                });
+                fullTextOutput += `\n`;
+            });
+
+            fullTextOutput += `E) 母版接触表图像指令：\n${data.gridInstruction}`;
+            elements.copyAllBtn.setAttribute('data-all', fullTextOutput.trim());
+        }
+
+        function renderResults(data) {
+            // 绑定全局信息
+            elements.analysisReport.textContent = data.analysisReport;
+            elements.sceneBreakdown.textContent = data.sceneBreakdown;
+            elements.themeStory.textContent = data.themeStory;
+            elements.cinematicTech.textContent = data.cinematicTech;
+            elements.gridInstruction.textContent = data.gridInstruction;
+
+            elements.segmentsContainer.innerHTML = '';
+
+            data.segments.forEach((segment, segIndex) => {
+                const segmentBlock = document.createElement('div');
+                segmentBlock.className = 'flex flex-col gap-3';
+                
+                // 段落标题
+                segmentBlock.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <div class="h-px bg-gray-700 flex-grow"></div>
+                        <h3 class="text-white font-bold text-lg px-4 bg-gray-800 rounded-full py-1 border border-gray-600">${segment.segmentName}</h3>
+                        <div class="h-px bg-gray-700 flex-grow"></div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-2" id="grid-seg-${segIndex}"></div>
+                `;
+                elements.segmentsContainer.appendChild(segmentBlock);
+
+                const gridContainer = document.getElementById(`grid-seg-${segIndex}`);
+
+                segment.shots.forEach((shot, shotIndex) => {
+                    const shotText = `镜头${shot.id}: ${shot.time}，[${shot.camera}]，[${shot.sceneDetail}]，[${shot.action}]`;
+                    const finalPrompt = shot.prompt || shotText;
+
+                    const card = document.createElement('div');
+                    card.className = 'bg-gray-800 rounded-xl border border-gray-700 flex flex-col h-full relative group hover:border-gray-500 hover:shadow-lg hover:shadow-black/50 transition-all duration-300 overflow-hidden';
+                    
+                    // 将之前的纯文本展示替换为可编辑的 textarea
+                    card.innerHTML = `
+                        <div class="bg-gray-900 px-4 py-2 flex justify-between items-center border-b border-gray-700">
+                            <h4 class="font-bold text-white text-sm">镜头 ${shot.id}</h4>
+                            <span class="text-xs font-mono bg-blue-900/50 text-blue-300 px-2 py-0.5 rounded border border-blue-800/50">${shot.time}</span>
+                        </div>
+                        <div class="p-4 flex-grow flex flex-col gap-3">
+                            <div class="space-y-2 mb-1">
+                                <div class="grid grid-cols-2 gap-2">
+                                    <div>
+                                        <span class="text-[10px] text-gray-500 uppercase tracking-wider block mb-1">机位与运镜</span>
+                                        <p class="text-[11px] text-blue-300 line-clamp-2" title="${shot.camera}">${shot.camera}</p>
+                                    </div>
+                                    <div>
+                                        <span class="text-[10px] text-gray-500 uppercase tracking-wider block mb-1">主体动作</span>
+                                        <p class="text-[11px] text-gray-400 line-clamp-2" title="${shot.action}">${shot.action}</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="flex-grow flex flex-col h-32">
+                                <span class="text-[10px] text-indigo-400 uppercase tracking-wider block mb-1 flex justify-between items-center">
+                                    <span>整合提示词 (可在此修改)</span>
+                                    <svg class="w-3 h-3 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+                                </span>
+                                <textarea class="w-full flex-grow bg-gray-900/80 border border-gray-600 rounded p-2 text-xs text-gray-300 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none resize-none prompt-editor" data-seg="${segIndex}" data-shot="${shotIndex}">${finalPrompt}</textarea>
+                            </div>
+                        </div>
+                        <div class="p-3 bg-gray-900/80 border-t border-gray-700">
+                            <button class="w-full bg-gray-700 hover:bg-gray-600 text-white text-xs py-2 rounded transition-colors flex items-center justify-center gap-1 copy-single-btn">
+                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>
+                                复制本镜提示词
+                            </button>
+                        </div>
+                    `;
+                    gridContainer.appendChild(card);
+                });
+            });
+
+            // 绑定单个复制按钮（现在动态从 textarea 抓取最新文本）
+            document.querySelectorAll('.copy-single-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const card = this.closest('.bg-gray-800');
+                    const textarea = card.querySelector('.prompt-editor');
+                    copySinglePrompt(textarea.value, this);
+                });
+            });
+
+            // 监听输入，实时同步到全局一键复制的数据中
+            document.querySelectorAll('.prompt-editor').forEach(textarea => {
+                textarea.addEventListener('input', () => updateGlobalCopyData(data));
+            });
+
+            // 初始化全局复制数据
+            updateGlobalCopyData(data);
+
+            elements.resultContainer.classList.remove('hidden');
+            elements.resultContainer.classList.add('flex');
+        }
+
+        async function generateStoryboard() {
+            const userApiKey = elements.apiKey.value.trim();
+            const concept = elements.concept.value.trim();
+            const duration = elements.duration.value;
+            const shotsPerSeg = elements.shots.value;
+            const promptLang = elements.lang.value;
+            
+            if (!userApiKey) {
+                showError("请先在左侧顶部输入您的 Gemini API Key。");
+                return;
+            }
+            
+            // 将 API Key 保存到本地，下次自动填充
+            localStorage.setItem('gemini_api_key', userApiKey);
+
+            if (currentBase64Images.length === 0 && !concept) {
+                showError("必须提供【参考图】或【剧情描述】才能启动推演引擎。");
+                return;
+            }
+
+            // 准备状态 UI
+            elements.btn.disabled = true;
+            elements.btn.classList.add('opacity-50', 'cursor-not-allowed');
+            elements.resultContainer.classList.add('hidden');
+            elements.resultContainer.classList.remove('flex');
+            elements.errorMsg.classList.add('hidden');
+            elements.loading.classList.remove('hidden');
+            elements.loading.classList.add('flex');
+
+            const systemInstruction = `
+            一、 角色与任务设定 (Role & Task)
+            角色：你是一位屡获殊荣的预告片导演、摄影师兼分镜艺术家。
+            任务：把用户提供的图片或纯文本描述扩展推演成一个连贯的电影短片，输出适合 AI 视频模型（如 Seedance/Runway/Kling）生成关键帧的专业提示词。
+
+            二、 核心视听法则：连续性与真实性 (Core Rules)
+            1. 全局剖析：分析构图，识别关键主题、空间关系和互动。
+            2. 客观推演：不猜测真实身份或品牌，坚持看见的事实。
+            3. 极度连贯：所有镜头严格连贯：同一主体、服装、环境、时间和灯光风格。只改变动作、表情、走位、构图、角度和摄像机运动。
+            4. 光学真实：景深必须真实（广角深，特写浅且散景）。保持统一的色彩调级。
+            5. 边界控制：不引入原图中不存在的新角色/对象。冲突通过画外暗示。
+
+            三、 动态输入要求
+            目标视频时长为：${duration}。
+            如为 15s，输出1段【第一段 0-15秒】。
+            如为 30s，必须切分为2个15s独立批次（重置时间轴）：【第一段 0-15秒】, 【第二段 0-15秒】。
+            如为 60s，切分为4个独立批次。
+            每段包含的镜头数量控制在大约 ${shotsPerSeg} 个。
+            必须通过多视角的切分来推动剧情，坚决避免一镜到底。
+
+            四、 强制输出结构
+            严格遵循 JSON Schema 输出：
+            区块一：分析构图、主题、空间关系，描述核心场景特征与光影 (使用中文)。
+            区块二：
+            A)场景分解 (使用中文)
+            B)主题与故事 (使用中文)
+            C)电影化手法 (使用中文)
+            D)按要求分段的关键帧(时间带秒数)。
+            E)母版接触表指令：向文生图大模型下达的画图指令，强调每个面板标注镜头编号，严格连贯一致 (使用中文)。
+            
+            ★ 关键语言要求 ★
+            在返回的 JSON 中，每个镜头对应的最终 \`prompt\` 字段，必须严格使用 **${promptLang === 'English' ? '纯英文 (English)' : '纯中文 (Chinese)'}** 输出，以便用户直接复制到对应的 AI 视频大模型中使用。
+            `;
+
+            let promptText = `请执行推演。用户输入剧情/要求：${concept || "基于多张视觉画面自然推演。"}`;
+
+            const payloadParts = [{ text: promptText }];
+            if (currentBase64Images.length > 0) {
+                currentBase64Images.forEach(img => {
+                    payloadParts.push({
+                        inlineData: { mimeType: img.mimeType, data: img.data }
+                    });
+                });
+            }
+
+            const payload = {
+                systemInstruction: { parts: [{ text: systemInstruction }] },
+                contents: [{ role: "user", parts: payloadParts }],
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            analysisReport: { type: "STRING", description: "画面深度分析报告" },
+                            sceneBreakdown: { type: "STRING", description: "场景分解" },
+                            themeStory: { type: "STRING", description: "主题与故事" },
+                            cinematicTech: { type: "STRING", description: "电影化手法" },
+                            segments: {
+                                type: "ARRAY",
+                                description: "根据时长要求生成的独立批次数组",
+                                items: {
+                                    type: "OBJECT",
+                                    properties: {
+                                        segmentName: { type: "STRING", description: "例如：【第一段 0-15秒】" },
+                                        shots: {
+                                            type: "ARRAY",
+                                            items: {
+                                                type: "OBJECT",
+                                                properties: {
+                                                    id: { type: "INTEGER" },
+                                                    time: { type: "STRING", description: "例如：0-2s" },
+                                                    camera: { type: "STRING", description: "景别机位与镜头运动 (中文)" },
+                                                    sceneDetail: { type: "STRING", description: "画面场景细节描述 (中文)" },
+                                                    action: { type: "STRING", description: "人物具体动作 (中文)" },
+                                                    prompt: { type: "STRING", description: `最终用于生成的提示词，必须使用 ${promptLang === 'English' ? '英文' : '中文'}` }
+                                                },
+                                                required: ["id", "time", "camera", "sceneDetail", "action", "prompt"]
+                                            }
+                                        }
+                                    },
+                                    required: ["segmentName", "shots"]
+                                }
+                            },
+                            gridInstruction: { type: "STRING", description: "母版接触表图像指令" }
+                        },
+                        required: ["analysisReport", "sceneBreakdown", "themeStory", "cinematicTech", "segments", "gridInstruction"]
+                    }
+                }
+            };
+
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${userApiKey}`;
+
+            const retries = 5;
+            const delays = [1000, 2000, 4000, 8000, 16000];
+
+            for (let i = 0; i < retries; i++) {
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                    
+                    const result = await response.json();
+                    const textResponse = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                    
+                    if (textResponse) {
+                        const data = JSON.parse(textResponse);
+                        renderResults(data);
+                        break;
+                    } else {
+                        throw new Error("API 返回异常");
+                    }
+                } catch (error) {
+                    console.error(`Attempt ${i + 1} failed:`, error);
+                    if (i === retries - 1) {
+                        showError("推演失败，可能由于场景过于复杂，请稍后再试。");
+                    } else {
+                        await new Promise(resolve => setTimeout(resolve, delays[i]));
+                    }
+                }
+            }
+
+            elements.loading.classList.add('hidden');
+            elements.loading.classList.remove('flex');
+            elements.btn.disabled = false;
+            elements.btn.classList.remove('opacity-50', 'cursor-not-allowed');
+        }
+
+        function showError(msg) {
+            elements.errorMsg.textContent = msg;
+            elements.errorMsg.classList.remove('hidden');
+            elements.loading.classList.add('hidden');
+            elements.loading.classList.remove('flex');
+        }
+
+        elements.copyAllBtn.addEventListener('click', function() {
+            copyToClipboard(this.getAttribute('data-all'), this);
+        });
+
+        elements.btn.addEventListener('click', generateStoryboard);
+    </script>
+</body>
+</html>
